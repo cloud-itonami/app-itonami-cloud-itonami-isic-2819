@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-2819
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.generalpurposemachineryplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-2819")
+  (:iri-base "https://itonami.cloud/ns/general-purpose-machinery-plant-operations#")
+
+  (class :general-purpose-machinery-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:general-purpose-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :general-purpose-machinery-plant-operations/entityId)
+    (:required [:general-purpose-machinery-plant-operations/entityId :general-purpose-machinery-plant-operations/productType :general-purpose-machinery-plant-operations/quantity :general-purpose-machinery-plant-operations/defectRate :general-purpose-machinery-plant-operations/calibrationAccuracy :general-purpose-machinery-plant-operations/startedAt :general-purpose-machinery-plant-operations/completedAt])
+    (:invariant "A production batch cannot be marked completed unless all associated calibration test bench validations have passed and no unresolved safety")
+    (:meaning "governor"))
+
+  (class :general-purpose-machinery-plant-operations/CalibrationTestBench
+    (:extends [:kotoba/Resource])
+    (:implements [:general-purpose-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :general-purpose-machinery-plant-operations/entityId)
+    (:required [:general-purpose-machinery-plant-operations/entityId :general-purpose-machinery-plant-operations/benchCode :general-purpose-machinery-plant-operations/lastCalibrationDate :general-purpose-machinery-plant-operations/isOperational :general-purpose-machinery-plant-operations/maintenanceIntervalDays])
+    (:invariant "A shipment order cannot be dispatched unless its source production batch has a defect rate below the configured threshold and all safety con")
+    (:meaning "validator"))
+
+  (class :general-purpose-machinery-plant-operations/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:general-purpose-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :general-purpose-machinery-plant-operations/entityId)
+    (:required [:general-purpose-machinery-plant-operations/entityId :general-purpose-machinery-plant-operations/severity :general-purpose-machinery-plant-operations/description :general-purpose-machinery-plant-operations/flaggedAt :general-purpose-machinery-plant-operations/resolvedAt :general-purpose-machinery-plant-operations/isResolved])
+    (:invariant "Audit ledger entries are append-only; once written they cannot be modified or deleted, ensuring a tamper-evident operational record.")
+    (:meaning "ledger"))
+
+  (class :general-purpose-machinery-plant-operations/EquipmentMaintenanceSchedule
+    (:extends [:kotoba/Resource])
+    (:implements [:general-purpose-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :general-purpose-machinery-plant-operations/entityId)
+    (:required [:general-purpose-machinery-plant-operations/entityId :general-purpose-machinery-plant-operations/equipmentName :general-purpose-machinery-plant-operations/scheduledDate :general-purpose-machinery-plant-operations/completedDate :general-purpose-machinery-plant-operations/isCompleted])
+    (:invariant "A calibration test bench cannot be used for validation if its maintenance schedule shows an overdue or incomplete maintenance task.")
+    (:meaning "scheduler"))
+
+  (class :general-purpose-machinery-plant-operations/ShipmentOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:general-purpose-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :general-purpose-machinery-plant-operations/entityId)
+    (:required [:general-purpose-machinery-plant-operations/entityId :general-purpose-machinery-plant-operations/destination :general-purpose-machinery-plant-operations/carrier :general-purpose-machinery-plant-operations/shippedAt :general-purpose-machinery-plant-operations/isDelivered])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An outbound shipment of finished general-purpose machinery to a destination."))
+
+  (class :general-purpose-machinery-plant-operations/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:general-purpose-machinery-plant-operations/DomainGovernedArtifact])
+    (:primary-key :general-purpose-machinery-plant-operations/entityId)
+    (:required [:general-purpose-machinery-plant-operations/entityId :general-purpose-machinery-plant-operations/eventType :general-purpose-machinery-plant-operations/actorId :general-purpose-machinery-plant-operations/occurredAt :general-purpose-machinery-plant-operations/payloadHash])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An append-only immutable record of a governance or operational event in the plant."))
+
+  (relation :general-purpose-machinery-plant-operations/batchContainsUnit
+    (:from :general-purpose-machinery-plant-operations/ProductionBatch)
+    (:to :general-purpose-machinery-plant-operations/ShipmentOrder)
+    (:foreign-key :general-purpose-machinery-plant-operations/entityId))
+
+  (relation :general-purpose-machinery-plant-operations/benchValidatesBatch
+    (:from :general-purpose-machinery-plant-operations/CalibrationTestBench)
+    (:to :general-purpose-machinery-plant-operations/ProductionBatch)
+    (:foreign-key :general-purpose-machinery-plant-operations/entityId))
+
+  (relation :general-purpose-machinery-plant-operations/concernRelatesToBatch
+    (:from :general-purpose-machinery-plant-operations/SafetyConcern)
+    (:to :general-purpose-machinery-plant-operations/ProductionBatch)
+    (:foreign-key :general-purpose-machinery-plant-operations/entityId))
+
+  (relation :general-purpose-machinery-plant-operations/maintenanceCoversBench
+    (:from :general-purpose-machinery-plant-operations/EquipmentMaintenanceSchedule)
+    (:to :general-purpose-machinery-plant-operations/CalibrationTestBench)
+    (:foreign-key :general-purpose-machinery-plant-operations/entityId))
+
+  (relation :general-purpose-machinery-plant-operations/ledgerRecordsEvent
+    (:from :general-purpose-machinery-plant-operations/AuditLedgerEntry)
+    (:to :general-purpose-machinery-plant-operations/SafetyConcern)
+    (:foreign-key :general-purpose-machinery-plant-operations/entityId))
+
+  (action :general-purpose-machinery-plant-operations/flag-safety-concern
+    (:target :general-purpose-machinery-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new safety concern record against a production batch or equipment."))
+
+  (action :general-purpose-machinery-plant-operations/schedule-maintenance
+    (:target :general-purpose-machinery-plant-operations/EquipmentMaintenanceSchedule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create or update a maintenance schedule entry for plant equipment."))
+
+  (action :general-purpose-machinery-plant-operations/dispatch-shipment
+    (:target :general-purpose-machinery-plant-operations/ShipmentOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a shipment order as dispatched and record the carrier and timestamp."))
+
+  (action :general-purpose-machinery-plant-operations/record-audit-entry
+    (:target :general-purpose-machinery-plant-operations/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append an immutable entry to the audit ledger capturing a governance or operational event."))
+
+  (action :general-purpose-machinery-plant-operations/complete-calibration
+    (:target :general-purpose-machinery-plant-operations/CalibrationTestBench)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Update the last calibration date and operational status of a test bench."))
+
+)
